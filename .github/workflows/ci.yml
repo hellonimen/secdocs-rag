@@ -14,3 +14,4 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -v
       - run: python eval/run_eval.py
+      - run: python eval/run_extraction_eval.py
