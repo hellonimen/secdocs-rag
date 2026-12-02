@@ -1,0 +1,15 @@
+{
+  "source": "06-bad-cwe-edge.md",
+  "expected_valid": false,
+  "expected_error_fields": [
+    "cwe_id"
+  ],
+  "fields": {
+    "title": "Open redirect after login",
+    "severity": "low",
+    "cwe_id": null,
+    "affected_component": "Login redirect parameter (?next=)",
+    "summary": "The next parameter accepts any external URL, so a phishing link can send users to an attacker's site right after they log in to the real one.",
+    "remediation": "Only allow relative paths or an allow-list of known domains in the next parameter."
+  }
+}

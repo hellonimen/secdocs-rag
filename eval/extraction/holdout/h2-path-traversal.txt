@@ -1,0 +1,11 @@
+Finding ID: PT-2026-014
+Title: Path traversal in report download
+Priority: P1 - urgent
+Vulnerability class: CWE-22
+System: Reporting service, GET /reports/download?file=
+
+What we found
+The file parameter is joined to the reports folder without checks, so ../../etc/passwd returns system files from the server.
+
+Suggested fix
+Map report IDs to files on the server instead of accepting file names, and reject any path containing "..".

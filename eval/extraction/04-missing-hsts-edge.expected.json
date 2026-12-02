@@ -1,0 +1,13 @@
+{
+  "source": "04-missing-hsts-edge.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Missing HSTS header on the marketing site",
+    "severity": "low",
+    "cwe_id": null,
+    "affected_component": "Marketing website (www)",
+    "summary": "The marketing site does not send a Strict-Transport-Security header, so a user's first visit over plain HTTP can be downgraded by an attacker on the same network.",
+    "remediation": "Send Strict-Transport-Security: max-age=31536000; includeSubDomains on all HTTPS responses."
+  }
+}

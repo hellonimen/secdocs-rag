@@ -1,0 +1,13 @@
+{
+  "source": "h1-ssrf-webhook.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Server-side request forgery in webhook tester",
+    "severity": "high",
+    "cwe_id": "CWE-918",
+    "affected_component": "Integrations webhook test button",
+    "summary": "The \"test webhook\" feature fetches any URL the user enters, including http://169.254.169.254/, which exposes cloud credentials from the metadata service.",
+    "remediation": "Resolve the hostname and block private, loopback and link-local addresses before making the request."
+  }
+}

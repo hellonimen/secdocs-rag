@@ -1,0 +1,13 @@
+{
+  "source": "h3-verbose-errors.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Stack traces shown to users",
+    "severity": "low",
+    "cwe_id": "CWE-209",
+    "affected_component": "Checkout service",
+    "summary": "The checkout service showed full Java stack traces, including library versions and internal hostnames, whenever a payment request was malformed.",
+    "remediation": "Return a generic error page to users and log the full details only on the server."
+  }
+}

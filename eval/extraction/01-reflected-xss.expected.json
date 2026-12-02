@@ -1,0 +1,13 @@
+{
+  "source": "01-reflected-xss.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Reflected XSS in the search page",
+    "severity": "high",
+    "cwe_id": "CWE-79",
+    "affected_component": "Customer portal search page (/search)",
+    "summary": "The search page echoes the `q` parameter back into the HTML without escaping it. An attacker can send a victim a crafted link that runs JavaScript in their session and steals the session cookie.",
+    "remediation": "Escape the query value for the HTML context before rendering it, and add a Content-Security-Policy that blocks inline scripts."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "source": "h2-path-traversal.txt",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Path traversal in report download",
+    "severity": "critical",
+    "cwe_id": "CWE-22",
+    "affected_component": "Reporting service, GET /reports/download?file=",
+    "summary": "The file parameter is joined to the reports folder without checks, so ../../etc/passwd returns system files from the server.",
+    "remediation": "Map report IDs to files on the server instead of accepting file names, and reject any path containing \"..\"."
+  }
+}

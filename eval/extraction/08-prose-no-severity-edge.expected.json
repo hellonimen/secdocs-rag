@@ -1,0 +1,15 @@
+{
+  "source": "08-prose-no-severity-edge.md",
+  "expected_valid": false,
+  "expected_error_fields": [
+    "severity"
+  ],
+  "fields": {
+    "title": "Weak JWT secret in the mobile API",
+    "severity": null,
+    "cwe_id": "CWE-321",
+    "affected_component": "Mobile API token service",
+    "summary": "The mobile API signs its JSON Web Tokens with HS256 and the secret \"changeme123\", which appears in a public wordlist. With the secret, anyone can forge a token for any user, including administrators.",
+    "remediation": "Generate a long random signing secret, store it in a secrets manager, rotate it now, and invalidate all existing tokens."
+  }
+}
