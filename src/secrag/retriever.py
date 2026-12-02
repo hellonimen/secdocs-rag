@@ -1,15 +1,17 @@
-"""Hybrid retrieval: BM25 keyword search + embedding (vector) search, fused with RRF."""
+"""Hybrid retrieval: BM25 keyword search + FAISS vector search, fused with RRF."""
 
 from __future__ import annotations
 
 import hashlib
 import os
 import re
+from pathlib import Path
 
 import numpy as np
 from rank_bm25 import BM25Okapi
 
-from secrag.ingest import Chunk
+from secrag.ingest import Chunk, load_docs
+from secrag.vectorstore import FaissVectorStore, chunks_fingerprint, folder_fingerprint
 
 TOKEN = re.compile(r"[a-z0-9]+")
 STOPWORDS = set(
@@ -53,6 +55,7 @@ class OpenAIEmbedder:
     def __init__(self, model: str = "text-embedding-3-small"):
         from langchain_openai import OpenAIEmbeddings
 
+        self.model = model
         self._emb = OpenAIEmbeddings(model=model)
 
     def embed(self, texts: list[str]) -> np.ndarray:
@@ -67,29 +70,46 @@ def default_embedder():
 class HybridRetriever:
     """BM25 catches exact terms (e.g. 'HSTS'); vectors catch meaning ('stop clickjacking').
 
-    Reciprocal Rank Fusion (RRF) merges the two ranked lists: score = sum(1 / (k + rank)).
-    It needs no score normalisation, which is why it's a common default for hybrid search.
+    The vector side lives in a FAISS index (see vectorstore.py). Reciprocal Rank Fusion (RRF)
+    merges the two ranked lists: score = sum(1 / (k + rank)). It needs no score
+    normalisation, which is why it's a common default for hybrid search.
+
+    Pass `index_dir` to persist the FAISS index to disk and reuse it on the next start.
     """
 
-    def __init__(self, chunks: list[Chunk], embedder=None, rrf_k: int = 60):
-        self.chunks = chunks
+    def __init__(self, chunks: list[Chunk], embedder=None, rrf_k: int = 60,
+                 index_dir: str | Path | None = None, docs_fingerprint: str | None = None):
         self.embedder = embedder or default_embedder()
         self.rrf_k = rrf_k
-        self.bm25 = BM25Okapi([tokenize(c.heading + " " + c.text) for c in chunks])
-        self.vectors = self.embedder.embed([c.heading + " " + c.text for c in chunks])
+        self.rebuilt = True
+        if index_dir is None:
+            self.store = FaissVectorStore.build(chunks, self.embedder)
+        else:
+            fp = docs_fingerprint or chunks_fingerprint(chunks)
+            self.store, self.rebuilt = FaissVectorStore.load_or_build(chunks, self.embedder, index_dir, fp)
+        self.chunks = self.store.chunks
+        self.bm25 = BM25Okapi([tokenize(c.heading + " " + c.text) for c in self.chunks])
+
+    @classmethod
+    def from_folder(cls, folder: str | Path, embedder=None, index_dir: str | Path | None = None, **kw):
+        """Load a docs folder; with index_dir, rebuild the index only if the folder changed."""
+        fp = folder_fingerprint(folder) if index_dir is not None else None
+        return cls(load_docs(folder), embedder=embedder, index_dir=index_dir, docs_fingerprint=fp, **kw)
 
     def search(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
         n = len(self.chunks)
         bm25_scores = self.bm25.get_scores(tokenize(query))
-        vec_scores = self.vectors @ self.embedder.embed([query])[0]
+        # FAISS ranks every chunk by cosine similarity (exact search over a small index).
+        cos, ids = self.store.search(self.embedder.embed([query])[0])
+        vec_scores = np.zeros(n)
+        vec_scores[ids] = cos
         bm25_rank = np.argsort(-bm25_scores)
-        vec_rank = np.argsort(-vec_scores)
 
         fused = np.zeros(n)
         for rank, idx in enumerate(bm25_rank):
             if bm25_scores[idx] > 0:  # ignore docs with zero keyword overlap
                 fused[idx] += 1 / (self.rrf_k + rank + 1)
-        for rank, idx in enumerate(vec_rank):
+        for rank, idx in enumerate(ids):
             fused[idx] += 1 / (self.rrf_k + rank + 1)
 
         top = np.argsort(-fused)[:k]

@@ -1,7 +1,7 @@
 [project]
 name = "secdocs-rag"
-version = "0.1.0"
-description = "A RAG assistant for web security notes, built with LangGraph, hybrid search and guardrails"
+version = "0.2.0"
+description = "A RAG assistant for web security notes (LangGraph, hybrid BM25 + FAISS search, guardrails) with structured extraction of security advisories"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -11,6 +11,10 @@ dependencies = [
   "langchain-openai>=1.0",
   "rank-bm25>=0.2",
   "numpy>=1.26",
+  "faiss-cpu>=1.8",
+  "pydantic>=2.5",
+  "pypdf>=4.0",
+  "python-multipart>=0.0.9",
   "fastapi>=0.110",
   "uvicorn>=0.29",
 ]

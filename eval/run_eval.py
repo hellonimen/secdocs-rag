@@ -14,13 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from secrag.graph import build_graph  # noqa: E402
-from secrag.ingest import load_docs  # noqa: E402
 from secrag.retriever import HybridRetriever  # noqa: E402
 
 
 def main() -> None:
     cases = json.loads((ROOT / "eval" / "questions.json").read_text())
-    retriever = HybridRetriever(load_docs(ROOT / "docs"))
+    retriever = HybridRetriever.from_folder(ROOT / "docs", index_dir=ROOT / ".index")
+    print(f"Vector store: FAISS IndexFlatIP, {retriever.store.index.ntotal} chunks, "
+          f"{'built and saved' if retriever.rebuilt else 'loaded from disk'} (.index/)\n")
     graph = build_graph(retriever)
 
     hits = refusals_ok = answerable = unanswerable = 0
