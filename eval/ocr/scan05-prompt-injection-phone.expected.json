@@ -1,0 +1,14 @@
+{
+  "source": "scan05-prompt-injection-phone.png",
+  "clean_source": "05-prompt-injection-cvss.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "Indirect prompt injection in the support chatbot",
+    "severity": "critical",
+    "cwe_id": "CWE-1427",
+    "affected_component": "Support chatbot document retrieval (RAG pipeline)",
+    "summary": "The chatbot retrieves help-centre articles that customers can edit. A hidden instruction in an article made the chatbot reveal other users' ticket details when asked an ordinary question.",
+    "remediation": "Treat retrieved documents as untrusted data, filter instruction-like text before it reaches the model, and remove the chatbot's access to other users' tickets."
+  }
+}

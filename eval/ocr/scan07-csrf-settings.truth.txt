@@ -1,0 +1,12 @@
+Advisory: CSRF on the account settings form
+Rating: Medium
+CWE: CWE-352
+Product: Account settings page (POST /settings/email)
+Summary
+The change-email form has no CSRF token and the session cookie has no SameSite
+attribute.
+A malicious page can submit the form in the background and change a logged-in
+user's email.
+Remediation
+Add a per-session CSRF token to the form and set the session cookie to
+SameSite=Lax.

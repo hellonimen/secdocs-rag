@@ -1,0 +1,14 @@
+{
+  "source": "scan02-sqli-login.jpg",
+  "clean_source": "02-sqli-login.md",
+  "expected_valid": true,
+  "expected_error_fields": [],
+  "fields": {
+    "title": "SQL injection in the login form",
+    "severity": "critical",
+    "cwe_id": "CWE-89",
+    "affected_component": "Authentication API, POST /api/login",
+    "summary": "The username field is concatenated directly into a SQL query. Entering `' OR '1'='1' --` as the username logs in as the first user in the table, which is the administrator.",
+    "remediation": "Use parameterised queries for every database call and give the application's database account only the permissions it needs."
+  }
+}
