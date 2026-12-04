@@ -1,6 +1,6 @@
 [project]
 name = "secdocs-rag"
-version = "0.2.0"
+version = "0.3.0"
 description = "A RAG assistant for web security notes (LangGraph, hybrid BM25 + FAISS search, guardrails) with structured extraction of security advisories"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,6 +15,12 @@ dependencies = [
   "pydantic>=2.5",
   "pypdf>=4.0",
   "python-multipart>=0.0.9",
+  "pytesseract>=0.3.10",
+  "pypdfium2>=4.20",
+  "pillow>=10.1",
+  # fastapi 0.165 calls the OpenTelemetry logs API positionally; opentelemetry-api 1.46 made
+  # those arguments keyword-only, which breaks every request. Remove when fastapi is fixed.
+  "opentelemetry-api<1.46",
   "fastapi>=0.110",
   "uvicorn>=0.29",
 ]

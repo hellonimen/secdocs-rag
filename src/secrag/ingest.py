@@ -1,11 +1,19 @@
-"""Load markdown and PDF documents and split them into chunks for retrieval."""
+"""Load documents (Markdown, text, digital or scanned PDFs, images) and split them into chunks.
+
+Scanned input is handled per page: a PDF page whose text layer has fewer than
+MIN_TEXT_CHARS characters is treated as a scan and sent to OCR (see ocr.py). Every page
+records which method produced its text ("text" or "ocr").
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 
-SUPPORTED_SUFFIXES = {".md", ".pdf"}
+from secrag.ocr import IMAGE_SUFFIXES, PageText, ocr_image, ocr_image_file, render_pdf_page
+
+SUPPORTED_SUFFIXES = {".md", ".pdf"} | IMAGE_SUFFIXES
+MIN_TEXT_CHARS = 20  # a PDF page with less extractable text than this is treated as scanned
 
 
 @dataclass
@@ -14,6 +22,7 @@ class Chunk:
     source: str    # file name, used for citations
     heading: str   # section heading the chunk came from
     text: str
+    method: str = "text"  # "text" or "ocr": how the text was obtained
 
 
 def chunk_markdown(source: str, text: str, max_chars: int = 600, overlap: int = 100) -> list[Chunk]:
@@ -59,8 +68,7 @@ def split_sized(text: str, max_chars: int = 600, overlap: int = 100) -> list[str
     return pieces
 
 
-def read_pdf_pages(path: str | Path) -> list[str]:
-    """Extract the text of each page of a PDF with pypdf (text-based PDFs; no OCR)."""
+def _pdf_text_layer(path: str | Path) -> list[str]:
     from pypdf import PdfReader
 
     pages = []
@@ -70,30 +78,56 @@ def read_pdf_pages(path: str | Path) -> list[str]:
     return pages
 
 
-def read_text(path: str | Path) -> str:
-    """Whole document as plain text (.md as-is, .pdf pages joined by newlines)."""
+def read_pages(path: str | Path) -> list[PageText]:
+    """Text of every page, with the method used. Digital PDF pages use their text layer;
+    PDF pages with (almost) no text and image files go through OCR."""
     path = Path(path)
-    if path.suffix.lower() == ".pdf":
-        return "\n".join(read_pdf_pages(path))
-    return path.read_text(encoding="utf-8")
+    suffix = path.suffix.lower()
+    if suffix in IMAGE_SUFFIXES:
+        return ocr_image_file(path)
+    if suffix == ".pdf":
+        pages = []
+        for i, text in enumerate(_pdf_text_layer(path)):
+            if len(text.strip()) >= MIN_TEXT_CHARS:
+                pages.append(PageText(i + 1, text, "text"))
+            else:
+                pages.append(ocr_image(render_pdf_page(path, i), page=i + 1))
+        return pages
+    return [PageText(1, path.read_text(encoding="utf-8"), "text")]
 
 
-def chunk_pdf(path: str | Path, max_chars: int = 600, overlap: int = 100) -> list[Chunk]:
-    """One heading per page ("file - page N"), then the same size/overlap split as markdown."""
+def read_pdf_pages(path: str | Path) -> list[str]:
+    """Text of each PDF page (text layer, or OCR for scanned pages)."""
+    return [p.text for p in read_pages(path)]
+
+
+def read_text(path: str | Path) -> str:
+    """Whole document as plain text, pages joined by newlines."""
+    return "\n".join(p.text for p in read_pages(path))
+
+
+def chunk_pages(path: str | Path, max_chars: int = 600, overlap: int = 100) -> list[Chunk]:
+    """PDFs and images: one heading per page ("file - page N"), then the same size/overlap
+    split as markdown. Each chunk keeps the page's method ("text" or "ocr")."""
     path = Path(path)
     chunks: list[Chunk] = []
-    for n, page_text in enumerate(read_pdf_pages(path), start=1):
-        for piece in split_sized(" ".join(page_text.split()), max_chars, overlap):
-            chunks.append(Chunk(f"{path.name}#{len(chunks)}", path.name, f"{path.stem} - page {n}", piece))
+    for page in read_pages(path):
+        for piece in split_sized(" ".join(page.text.split()), max_chars, overlap):
+            chunks.append(Chunk(f"{path.name}#{len(chunks)}", path.name, f"{path.stem} - page {page.page}",
+                                piece, page.method))
     return chunks
 
 
+chunk_pdf = chunk_pages  # backwards-compatible name
+
+
 def load_docs(folder: str | Path) -> list[Chunk]:
-    """Read every .md and .pdf file in a folder and return all chunks."""
+    """Read every supported file in a folder (.md, .pdf, images) and return all chunks."""
     chunks: list[Chunk] = []
     for path in sorted(Path(folder).iterdir()):
-        if path.suffix.lower() == ".md":
+        suffix = path.suffix.lower()
+        if suffix == ".md":
             chunks.extend(chunk_markdown(path.name, path.read_text(encoding="utf-8")))
-        elif path.suffix.lower() == ".pdf":
-            chunks.extend(chunk_pdf(path))
+        elif suffix == ".pdf" or suffix in IMAGE_SUFFIXES:
+            chunks.extend(chunk_pages(path))
     return chunks

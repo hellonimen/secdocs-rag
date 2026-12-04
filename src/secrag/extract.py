@@ -25,7 +25,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from secrag.ingest import read_text
+from secrag.ingest import read_pages
+from secrag.ocr import LOW_CONFIDENCE
 
 FIELDS = ["title", "severity", "cwe_id", "affected_component", "summary", "remediation"]
 
@@ -71,6 +72,11 @@ class ExtractionResult(BaseModel):
     valid: bool                    # passed the strict schema with no field removed
     fields: dict                   # post-processed values; invalid ones set to null
     errors: list[str] = []         # one line per validation problem
+    method: str = "text"           # how the text was read: "text", "ocr" or "mixed" (per-page)
+    ocr_confidence: float | None = None  # lowest mean Tesseract confidence over OCR pages
+    pages: list[dict] = []         # per page: {"page", "method", "confidence"}
+    warnings: list[str] = []       # e.g. low OCR confidence: the values may be misread
+    needs_review: bool = False     # invalid OR has warnings: a person should check it
 
 
 # --- post-processing -----------------------------------------------------------------------
@@ -258,9 +264,29 @@ def extract_text(text: str, source: str = "input", structured_llm="auto") -> Ext
         raw = offline_extract(text)
         mode = "offline"
     valid, fields, errors = validate(postprocess(raw))
-    return ExtractionResult(source=source, mode=mode, valid=valid, fields=fields, errors=errors)
+    return ExtractionResult(source=source, mode=mode, valid=valid, fields=fields, errors=errors,
+                            needs_review=not valid)
 
 
-def extract_file(path: str | Path, structured_llm="auto") -> ExtractionResult:
-    """Extract from a .md, .txt or .pdf file."""
-    return extract_text(read_text(path), source=Path(path).name, structured_llm=structured_llm)
+def extract_file(path: str | Path, structured_llm="auto",
+                 low_confidence: float = LOW_CONFIDENCE) -> ExtractionResult:
+    """Extract from .md/.txt, digital or scanned .pdf, or an image (.png/.jpg/.tif).
+    Scanned pages are OCR'd; a page below `low_confidence` adds a review warning, because
+    a schema-valid result can still contain misread values."""
+    pages = read_pages(path)
+    result = extract_text("\n".join(p.text for p in pages), source=Path(path).name,
+                          structured_llm=structured_llm)
+    methods = {p.method for p in pages}
+    result.method = methods.pop() if len(methods) == 1 else "mixed"
+    result.pages = [{"page": p.page, "method": p.method, "confidence": p.confidence} for p in pages]
+    ocr_conf = [p.confidence for p in pages if p.method == "ocr" and p.confidence is not None]
+    if ocr_conf:
+        result.ocr_confidence = min(ocr_conf)
+        for p in pages:
+            if p.method == "ocr" and p.confidence is not None and p.confidence < low_confidence:
+                result.warnings.append(
+                    f"page {p.page}: low OCR confidence ({p.confidence:.1f} < {low_confidence:.0f}) "
+                    "- needs human review"
+                )
+    result.needs_review = (not result.valid) or bool(result.warnings)
+    return result

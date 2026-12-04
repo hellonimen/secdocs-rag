@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from secrag.extract import extract_file, extract_text
 from secrag.graph import build_graph
+from secrag.ocr import TesseractNotFoundError
 from secrag.retriever import HybridRetriever
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,24 +41,29 @@ def ask(body: Ask) -> dict:
     }
 
 
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+UPLOAD_SUFFIXES = {".md", ".txt", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
 @app.post("/extract")
 async def extract(text: str | None = Form(None), file: UploadFile | None = File(None)) -> dict:
-    """Send a form with either `text` or an uploaded `file` (.md, .txt or .pdf).
-    Returns the extracted fields, whether they passed the schema, and any validation errors."""
+    """Send a form with either `text` or an uploaded `file` (.md, .txt, .pdf, or a scanned
+    .png/.jpg/.tif). Returns the extracted fields, validation errors, how the text was read
+    ("text" or "ocr"), the OCR confidence and any review warnings."""
     if file is not None:
         suffix = Path(file.filename or "").suffix.lower()
-        if suffix not in {".md", ".txt", ".pdf"}:
-            raise HTTPException(415, "Upload a .md, .txt or .pdf file.")
+        if suffix not in UPLOAD_SUFFIXES:
+            raise HTTPException(415, "Upload a .md, .txt, .pdf, .png, .jpg or .tif file.")
         data = await file.read()
         if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "File too large (max 5 MB).")
+            raise HTTPException(413, "File too large (max 10 MB).")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / f"upload{suffix}"
             path.write_bytes(data)
-            result = extract_file(path)
+            try:
+                result = extract_file(path)
+            except TesseractNotFoundError as e:
+                raise HTTPException(503, str(e)) from e
         result.source = file.filename or result.source
     elif text and text.strip():
         result = extract_text(text)
