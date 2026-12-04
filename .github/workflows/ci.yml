@@ -11,7 +11,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: pip install -e ".[dev]"
       - run: pytest -v
       - run: python eval/run_eval.py
       - run: python eval/run_extraction_eval.py
+      - run: python eval/run_ocr_eval.py
